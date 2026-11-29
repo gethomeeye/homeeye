@@ -9,7 +9,7 @@ On the Linux computer that will run HomeEye (Ubuntu, Debian, Raspberry Pi OS, Ro
 more), open a terminal and run:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/v6on/homeeye/main/install.sh | bash
+curl -fsSL https://gethomeeye.github.io/homeeye/install.sh | bash
 ```
 
 It asks for:

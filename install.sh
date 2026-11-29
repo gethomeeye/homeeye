@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # HomeEye installer. Install or update with one command:
 #
-#   curl -fsSL https://raw.githubusercontent.com/v6on/homeeye/main/install.sh | bash
+#   curl -fsSL https://gethomeeye.github.io/homeeye/install.sh | bash
 #
 # It asks for the owner's email and password (and, on a machine that has never downloaded HomeEye, your HomeEye
 # download token), then works on its own: installs or upgrades Docker and checks it, downloads HomeEye, sets it up for
@@ -84,7 +84,7 @@ main() {
   # ---- The HomeEye installer from the release image, run from this folder so ./license.key is found ----
   say "Downloading HomeEye…"
   $sudo docker pull -q "$image:$tag" >>"$log" 2>&1 || die "Could not download $image:$tag (is the token right? details: run 'sudo docker pull $image:$tag')."
-  $sudo docker run --rm "$image:$tag" install >"$work/homeeye-install.sh" || die "The installer could not be read from $image:$tag."
+  $sudo docker run --rm "$image:$tag" install >"$work/homeeye-install.sh" 2>>"$log" || die "The installer could not be read from $image:$tag."
   HOMEEYE_OWNER_EMAIL=$email HOMEEYE_OWNER_PASSWORD=$password HOMEEYE_IMAGE=$image HOMEEYE_IMAGE_TAG=$tag \
     bash "$work/homeeye-install.sh"
 }
