@@ -8,6 +8,10 @@
 # this machine's IP address and network, uses ./license.key if there is one (otherwise the page asks for the key),
 # creates the owner account and starts HomeEye. Run it again to update; an update asks nothing.
 #
+# Forgot the password? Set a new one (or add an account) on the HomeEye machine itself:
+#
+#   curl -fsSL https://gethomeeye.github.io/homeeye/install.sh | bash -s -- --reset-password
+#
 # Remove HomeEye from this computer (asks first; can save a backup of its settings; Docker itself stays):
 #
 #   curl -fsSL https://gethomeeye.github.io/homeeye/install.sh | bash -s -- --remove
@@ -42,8 +46,9 @@ main() {
   if $sudo test -f "$app_dir/.env" && $sudo grep -q '^HOMEEYE_CUSTOMER=' "$app_dir/.env"; then mode=update; fi
   case "${1:-}" in
     --remove|--uninstall) remove_homeeye; return ;;
+    --reset-password) reset_password; return ;;
     "") ;;
-    *) die "Unknown option: $1 (use --remove to remove HomeEye, or nothing to install or update)." ;;
+    *) die "Unknown option: $1 (use --reset-password, --remove, or nothing to install or update)." ;;
   esac
 
   # ---- The questions, all at the start, so the rest runs on its own ----
@@ -98,6 +103,35 @@ main() {
 
 # 28 Nov 2026 (owner: the install command can also remove HomeEye). Deletes HomeEye's containers, data volumes
 # (databases, camera clips), network, images and its folder; Docker stays installed.
+reset_password() {
+  # 29 Nov 2026 (owner: no admin key): whoever can run commands on the HomeEye machine sets a new password here.
+  $sudo test -f "$app_dir/compose.yaml" || die "HomeEye is not installed in $app_dir."
+  local ver
+  ver=$($sudo grep -o 'homeeye:core-[0-9][0-9.]*' "$app_dir/compose.yaml" | head -n1 | sed 's/.*core-//')
+  if [ -z "$ver" ] || ! printf '%s\n%s\n' 1.6.125 "$ver" | sort -V -C; then
+    die "This HomeEye (${ver:-unknown version}) is too old for --reset-password. Update it first by running the install command without options, then try again."
+  fi
+  say "Set a new HomeEye password (or add an account). Nothing typed is shown or saved on disk."
+  while ! printf '%s' "$email" | grep -Eq '^[^@[:space:]"]+@[^@[:space:]"]+\.[^@[:space:]"]+$'; do
+    [ -z "$email" ] || note "That does not look like an email address."
+    read -rp "    Email of the account: " email <"$tty" || die "No answer."
+    email=$(printf '%s' "$email" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')
+  done
+  while [ "${#password}" -lt 12 ] || [ "${#password}" -gt 200 ]; do
+    [ -z "$password" ] || note "Use 12 to 200 characters."
+    read -rsp "    New password (12 or more characters, it will not show): " password <"$tty" || die "No answer."; echo
+    [ "${#password}" -ge 12 ] || continue
+    read -rsp "    The same password again: " again <"$tty" || die "No answer."; echo
+    if [ "$password" != "$again" ]; then note "The two passwords differ."; password=""; fi
+  done
+  again=""
+  # shellcheck disable=SC2016  # $1 and $2 are expanded by the inner shell (passed as arguments)
+  printf '%s\n' "$password" | $sudo sh -c 'cd "$1" && docker compose exec -T api homeeye-api account-set "$2"' sh "$app_dir" "$email" \
+    || die "The password was not changed (is HomeEye running? Check: cd $app_dir && sudo docker compose ps)."
+  password=""
+  note "Sign in on HomeEye's page with ${email} and the new password."
+}
+
 remove_homeeye() {
   local project=homeeye answer="" backup=""
   command -v docker >/dev/null 2>&1 || die "Docker is not installed here, so HomeEye is not either."
@@ -114,7 +148,7 @@ remove_homeeye() {
   say "Removing HomeEye from this computer. This deletes:"
   note "- HomeEye's $containers containers and its images"
   note "- all of its data: databases, history, camera clips ($(printf '%s' "$volumes" | grep -c . ) data volumes)"
-  note "- $app_dir: settings, license, owner account and the recovery admin key"
+  note "- $app_dir: settings, license and certificates (the owner account goes with the data)"
   note "Docker itself stays installed. This cannot be undone."
   read -rp "    Save a backup of the settings folder ($app_dir) here first? [y/N] " answer <"$tty" || die "No answer."
   if printf '%s' "$answer" | grep -qi '^y' && $sudo test -d "$app_dir"; then backup="$PWD/homeeye-backup-$(date +%F-%H%M).tgz"; fi
@@ -127,7 +161,7 @@ remove_homeeye() {
   # shellcheck disable=SC2016  # $1 is expanded by the inner shell (the folder is passed as an argument)
   [ "$has_compose" = 0 ] || $sudo sh -c 'cd "$1" && docker compose stop' sh "$app_dir" >>"$log" 2>&1 || true
   if [ -n "$backup" ]; then
-    # Stopped first, so no file changes while it is read. It holds the admin key and certificates: owner-only.
+    # Stopped first, so no file changes while it is read. It holds the license and certificates: owner-only.
     if ( umask 077; $sudo tar czf "$backup" -C "$(dirname "$app_dir")" "$(basename "$app_dir")" ) >>"$log" 2>&1; then
       $sudo chown "$(id -u):$(id -g)" "$backup" 2>/dev/null || true
       $sudo chmod 600 "$backup" 2>/dev/null || true
