@@ -1,0 +1,24 @@
+{
+ "compose_sha256": "184a5149f61475425676639c7e066124f159fc2ccad430e4cade3669d6c6f2e7",
+ "format": "homeeye-release-v1",
+ "images": {
+  "adapter-calendar": "docker.io/homeeye/homeeye:adapter-calendar-1.6.233@sha256:2c708fca27f6099887e295bf0de01d9c4ee597ae5c10242170cf2e0637a9416d",
+  "adapter-cameras": "docker.io/homeeye/homeeye:adapter-cameras-1.6.233@sha256:cb4d6dab1440a0e2af007bf24df0caacd6da54f175d1b56f13477639a36e18c3",
+  "adapter-certificate": "docker.io/homeeye/homeeye:adapter-certificate-1.6.233@sha256:fe247bd67657a37874f48a57fdc50ab9ccb5b2607e7e2f3320e25c13f9fb81ec",
+  "adapter-ha": "docker.io/homeeye/homeeye:adapter-ha-1.6.233@sha256:283b4bd31a73e0b9fd3e3458132c3b5b3d58c786cc4b483a5628f62f3decd589",
+  "adapter-lg": "docker.io/homeeye/homeeye:adapter-lg-1.6.233@sha256:918c4ee87078625f26ce8c00bd03a109dd1a2cc338e946bff597bbc452651b33",
+  "adapter-midea": "docker.io/homeeye/homeeye:adapter-midea-1.6.233@sha256:070cb0abf7bcc3041264c595a954135811855f4134f6eb654c223c339af8b486",
+  "adapter-psn": "docker.io/homeeye/homeeye:adapter-psn-1.6.233@sha256:bd5219affbe1fd4965566b1c0e147528ce2dcb6a5d2347746162909f0c91ba3a",
+  "adapter-roborock": "docker.io/homeeye/homeeye:adapter-roborock-1.6.233@sha256:31dd65a7749eb8d3dd49cdad6952d20ae7f5909c03362e2a1b890cd3a5e963ac",
+  "adapter-smartthings": "docker.io/homeeye/homeeye:adapter-smartthings-1.6.233@sha256:032729994a687f66cf2154273a91d14074e2acacfa0c548b69d8a6419d1fbd38",
+  "adapter-tc": "docker.io/homeeye/homeeye:adapter-tc-1.6.233@sha256:3d969630bb17acc45eb135c43cc0f073bbdf084ae11d47414ad43d27977eed97",
+  "adapter-wyze": "docker.io/homeeye/homeeye:adapter-wyze-1.6.233@sha256:59d7aa0ca8ad2f09f63ea17133d7d360053409028388d7b8752b451a4c0c4897",
+  "assistant": "docker.io/homeeye/homeeye:assistant-1.6.233@sha256:ab13054587ebb0a0f9b0a4fb56d088b6e7d736b463d8f08dac373f61a90826ca",
+  "core": "docker.io/homeeye/homeeye:core-1.6.233@sha256:c0c0c344dd79c1e847ed0cabdf52a751bffed4b03d934e9298a30ed19c5b9d88",
+  "web": "docker.io/homeeye/homeeye:web-1.6.233@sha256:314958c778c254f0d5296e9ac54b319be519a6e285265a83c911083152a0f224"
+ },
+ "product": "HomeEye",
+ "released_at": "2026-12-01T22:49:19Z",
+ "setup_image": "docker.io/homeeye/homeeye:setup-1.6.233@sha256:daff179bfe529a2a988e5526af95b17defa798753002a344e8bba19da400bdff",
+ "version": "1.6.233"
+}
