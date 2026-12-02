@@ -19,6 +19,34 @@
 # Source: tools/homeeye-bootstrap.sh in the HomeEye repository, published by tools/homeeye-github-publish.
 set -euo pipefail
 
+# Signed releases (1 Dec 2026): the release description must be signed by HomeEye's release key, whose private half only the
+# owner holds. This public key is its reviewed copy (SHA-256 of its DER encoding below; tools/release-trust in the repository).
+HOMEEYE_TRUST_FPR=92ee0c5e4d45b0a0f0d54bd4576a6fdb6450d50885570276130809216da7643b
+signed_release() {   # sets ref (setup image by digest), compose_sha, version and tag from the verified description
+  local base=${HOMEEYE_RELEASES_URL:-https://gethomeeye.github.io/homeeye/releases} name=${HOMEEYE_VERSION:-latest} fpr
+  command -v openssl >/dev/null 2>&1 || die "openssl is needed to check HomeEye's release signature (Ubuntu or Debian: sudo apt-get install -y openssl)."
+  curl -fsSL "$base/$name.json" -o "$work/release.json" 2>>"$log" && curl -fsSL "$base/$name.json.sig" -o "$work/release.json.sig" 2>>"$log" \
+    || die "Could not download HomeEye's signed release description ($base/$name.json)."
+  cat >"$work/release-trust.pem" <<'HOMEEYE_TRUST'
+-----BEGIN PUBLIC KEY-----
+MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE0KPaOVYRUsxLWbmMw/fUiITudKPc
+GEi/bpqe92U3/Lv2kqUiymDgayZAoRZuP7cxNemr68Y6se7f4JXv8g1IwQ==
+-----END PUBLIC KEY-----
+HOMEEYE_TRUST
+  fpr=$(openssl pkey -pubin -in "$work/release-trust.pem" -outform DER 2>>"$log" | sha256sum | cut -d' ' -f1)
+  [ "$fpr" = "$HOMEEYE_TRUST_FPR" ] || die "This install script's release key is damaged. Download the install command again."
+  openssl dgst -sha256 -verify "$work/release-trust.pem" -signature "$work/release.json.sig" "$work/release.json" >>"$log" 2>&1 \
+    || die "HomeEye's release description is not signed by HomeEye's release key. Nothing was installed or changed."
+  field() { sed -n 's/^ *"'"$1"'": "\([^"]*\)",\{0,1\}$/\1/p' "$work/release.json" | head -n1; }
+  version=$(field version); ref=$(field setup_image); compose_sha=$(field compose_sha256)
+  printf '%s' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' \
+    && printf '%s' "$ref" | grep -Eq "^docker\.io/homeeye/homeeye:setup-${version//./\\.}@sha256:[0-9a-f]{64}\$" \
+    && printf '%s' "$compose_sha" | grep -Eq '^[0-9a-f]{64}$' \
+    || die "HomeEye's release description is not in the expected form. Nothing was installed or changed."
+  tag="setup-$version"
+  note "Signed release: HomeEye ${version} (release key ${HOMEEYE_TRUST_FPR:0:16}…)."
+}
+
 main() {
   local image=${HOMEEYE_IMAGE:-homeeye/homeeye} tag=${HOMEEYE_IMAGE_TAG:-setup-latest}
   local app_dir=${HOMEEYE_DIR:-/opt/homeeye} hub_user=homeeye
@@ -79,9 +107,17 @@ main() {
   $sudo systemctl enable --now docker >>"$log" 2>&1 || true
   $sudo docker info >/dev/null 2>&1 || die "Docker is installed but not running (try: sudo systemctl start docker)."
 
+  # ---- Which release: the one whose description carries HomeEye's release signature ----
+  local ref="$image:$tag" compose_sha="" version=""
+  if [ "${HOMEEYE_ALLOW_UNSIGNED:-0}" = 1 ]; then
+    note "HOMEEYE_ALLOW_UNSIGNED=1: the release signature is not checked (testing only)."
+  else
+    signed_release
+  fi
+
   # ---- The HomeEye installer from the release image, run from this folder so ./license.key is found ----
   say "Downloading HomeEye…"
-  if ! $sudo docker pull -q "$image:$tag" >>"$log" 2>&1; then
+  if ! $sudo docker pull -q "$ref" >>"$log" 2>&1; then
     # Only when the downloads are private (or a token was given): sign in once, then try again.
     if [ -z "$token" ] && [ "${HOMEEYE_SKIP_HUB_LOGIN:-0}" != 1 ]; then
       note "This computer needs a HomeEye download token (asked once)."
@@ -94,10 +130,15 @@ main() {
         || die "The download token was not accepted. Check it and run the command again."
       token=""
     fi
-    $sudo docker pull -q "$image:$tag" >>"$log" 2>&1 || die "Could not download $image:$tag (details: run 'sudo docker pull $image:$tag')."
+    $sudo docker pull -q "$ref" >>"$log" 2>&1 || die "Could not download $ref (details: run 'sudo docker pull $ref')."
   fi
-  $sudo docker run --rm "$image:$tag" install >"$work/homeeye-install.sh" 2>>"$log" || die "The installer could not be read from $image:$tag."
+  if [ -n "$compose_sha" ]; then   # the setup image's compose file (which pins every image by digest) must be the signed one
+    [ "$($sudo docker run --rm "$ref" compose 2>>"$log" | sha256sum | cut -d' ' -f1)" = "$compose_sha" ] \
+      || die "HomeEye's release files do not match the signed release description. Nothing was installed or changed."
+  fi
+  $sudo docker run --rm "$ref" install >"$work/homeeye-install.sh" 2>>"$log" || die "The installer could not be read from $ref."
   HOMEEYE_OWNER_EMAIL=$email HOMEEYE_OWNER_PASSWORD=$password HOMEEYE_IMAGE=$image HOMEEYE_IMAGE_TAG=$tag \
+    HOMEEYE_IMAGE_REF=$ref HOMEEYE_RELEASE_COMPOSE_SHA256=$compose_sha \
     bash "$work/homeeye-install.sh"
 }
 
